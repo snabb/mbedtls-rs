@@ -196,10 +196,9 @@ impl<'d> EspAccel<'d> {
         feature = "esp32h2"
     ))]
     pub fn with_ecc(mut self, ecc: esp_hal::peripherals::ECC<'d>) -> Self {
-        self.ecc = Some(esp_hal::ecc::EccBackend::new(
-            ecc,
-            esp_hal::ecc::Config::default(),
-        ));
+        self.ecc = Some(
+            esp_hal::ecc::EccBackend::new(ecc, esp_hal::ecc::Config::default()).into_backend(),
+        );
         self
     }
 
@@ -609,5 +608,41 @@ pub struct EspHooksGuard<'s> {
 impl Drop for EspHooksGuard<'_> {
     fn drop(&mut self) {
         unsafe { self.hooks.unapply() }
+    }
+}
+
+/// `EccBackend::new` returns the backend in esp-hal 1.2 and a `Result` on later
+/// esp-hal; accepting both keeps the crate building against either.
+#[cfg(any(
+    feature = "esp32c2",
+    feature = "esp32c5",
+    feature = "esp32c6",
+    feature = "esp32h2"
+))]
+trait IntoEccBackend<'d> {
+    fn into_backend(self) -> esp_hal::ecc::EccBackend<'d>;
+}
+
+#[cfg(any(
+    feature = "esp32c2",
+    feature = "esp32c5",
+    feature = "esp32c6",
+    feature = "esp32h2"
+))]
+impl<'d> IntoEccBackend<'d> for esp_hal::ecc::EccBackend<'d> {
+    fn into_backend(self) -> esp_hal::ecc::EccBackend<'d> {
+        self
+    }
+}
+
+#[cfg(any(
+    feature = "esp32c2",
+    feature = "esp32c5",
+    feature = "esp32c6",
+    feature = "esp32h2"
+))]
+impl<'d, E: core::fmt::Debug> IntoEccBackend<'d> for Result<esp_hal::ecc::EccBackend<'d>, E> {
+    fn into_backend(self) -> esp_hal::ecc::EccBackend<'d> {
+        self.expect("the default ECC config is valid")
     }
 }
